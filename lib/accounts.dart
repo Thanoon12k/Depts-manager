@@ -132,7 +132,7 @@ class _PersonalListsState extends State<PersonalLists> {
               style:const TextStyle(fontWeight:FontWeight.bold)),
           ],
           if(b!=0) Row(children:[Expanded(child:Btn(b>0?'💵 سدد الكل':'💵 استلم الكل',kind:BtnKind.pay,onTap:()async{
-          if(await confirm(context,'تصفّي حساب ${p.name}؟'))await widget.record({'t':b>0?'give':'receive','person':id,'amount':b.abs(),'date':today(),'note':'تصفية الحساب'});
+          if(await confirm(context,'تصفّي حساب ${person.name}؟'))await widget.record({'t':b>0?'give':'receive','person':id,'amount':b.abs(),'date':today(),'note':'تصفية الحساب'});
         }))]),
         ])),
         Panel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'pending.dart';
 import 'accounts.dart';
+import 'work.dart';
 import 'shopping.dart';
 import 'store.dart';
 import 'sync.dart';
@@ -179,7 +180,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ),
       bottomNavigationBar: _navigation(),
       body: SafeArea(
-        child: _page == 'الحسابات' ? AccountsSummary(book: _b)
+        child: _page == 'أعمالي' ? WorkPage(book:_b, record:_record)
+          : _page == 'الحسابات' ? AccountsSummary(book: _b)
           : _page == 'قائمة المسواك' ? ShoppingPage(book: _b, record: _record)
           : _page == 'قوائم خاصة' ? PersonalLists(book: _b, selected: _person, record: _record, select: (id) => setState(() => _person = id))
           : RefreshIndicator(
@@ -205,7 +207,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget _navigation() {
     const tabs = <(String?,String,IconData,Color)>[
       (null,'الرئيسية',Icons.home_rounded,Color(0xFFE8552A)),
-      ('قوائم خاصة','الخاصة',Icons.people_alt_rounded,Color(0xFF8658CB)),
+      ('قوائم خاصة','الأشخاص',Icons.people_alt_rounded,Color(0xFF8658CB)),
+      ('أعمالي','أعمالي',Icons.work_rounded,Color(0xff08766d)),
       ('الحسابات','الحسابات',Icons.insights_rounded,Color(0xFF0284C7)),
       ('قائمة المسواك','المسواك',Icons.shopping_basket_rounded,Color(0xFF15A36B)),
     ];
@@ -220,9 +223,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       child:Row(children:[for(final (page,label,icon,color) in tabs)
         Expanded(child:Semantics(selected:_page==page,button:true,child:InkWell(
           borderRadius:BorderRadius.circular(22),onTap:(){
-            if(_page==page)return;
+            if(_page==page && _person==null)return;
             FocusScope.of(context).unfocus();HapticFeedback.selectionClick();
-            setState(()=>_page=page);
+            setState((){_page=page;_person=null;});
           },child:Column(mainAxisSize:MainAxisSize.min,children:[
             AnimatedContainer(duration:duration,curve:Curves.easeOutBack,
               transform:Matrix4.translationValues(0,_page==page?-4:0,0),
