@@ -17,6 +17,7 @@ import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 part 'ledger.dart';
+part 'day_task.dart';
 
 const defaultShops = ['دكان أحمد أنس', 'دكان ابن هذال', 'دكان عمار (مخضر)', 'مول حبش'];
 const creditNote = 'رصيد زايد من الحساب السابق';
@@ -162,6 +163,7 @@ class Book {
   final List<Entry> entries = [];
   final List<Closed> archive = []; // newest first
 
+  final tasks = <String,DayTask>{};
   final work = WorkLedger();
   final people = <String, PersonalAccount>{};
   final months = <MonthlyBalance>[];
@@ -210,6 +212,8 @@ class Book {
     final shopId = e['shop'] as String?;
     Shop? shop = shops.where((s) => s.id == shopId).firstOrNull;
     switch (e['t']) {
+      case 'day_add' || 'day_edit' || 'day_state' || 'day_order' || 'day_delete':
+        applyDayEvent(tasks,e);
       case 'project' || 'cash' || 'cash_remove':
         work.apply(e);
       case 'person':

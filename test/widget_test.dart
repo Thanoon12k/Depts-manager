@@ -152,6 +152,73 @@ void main() {
     expect(s.saved(k)!.pending.length, 4);
   });
 
+  test('Daily tasks keep order, roll over only unfinished work and restore independently',(){
+    final events=<Map<String,dynamic>>[];
+    void add(String type,String id,[Map<String,dynamic> fields=const {}]){
+      final n=events.length;
+      events.add({'t':type,'id':'e$n','at':'2026-01-01 11:00:0$n.000',
+        'task':id,'day':'2026-01-01',...fields});
+    }
+    for(final id in ['a','b','c']){
+      add('day_add',id,{'title':id,'description':'test'});
+    }
+    add('day_order','',{'ids':['c','a','b']});
+    add('day_state','a',{'state':'done'});
+    add('day_state','b',{'state':'doing'});
+    add('day_state','c',{'state':'missed'});
+    final book=Book.replay(events.reversed);
+    expect(book.tasks['c']!.rank,0);
+    expect(book.tasks['a']!.statusOn('2026-01-02'),DayStatus.done);
+    expect(book.tasks['b']!.statusOn('2026-01-01'),DayStatus.doing);
+    expect(book.tasks['b']!.statusOn('2026-01-02'),DayStatus.missed);
+    expect(book.tasks['c']!.statusOn('2026-01-01'),DayStatus.missed);
+    add('day_state','b',{'day':'2026-01-02','state':'todo'});
+    add('day_edit','b',{'title':'updated','description':'details'});
+    add('day_delete','c');
+    final replay=Book.replay(events);
+    expect(replay.tasks['b']!.statusOn('2026-01-02'),DayStatus.todo);
+    expect(replay.tasks['b']!.title,'updated');
+    expect(replay.tasks.containsKey('c'),false);
+    expect(replay.work.report().entries,isEmpty);
+    expect(replay.total,0);
+  });
+
+  testWidgets('Daily home, plus action, status, restore and More navigation',(t)async{
+    await t.binding.setSurfaceSize(const Size(360,800));
+    addTearDown(()=>t.binding.setSurfaceSize(null));
+    final (store,key)=await phone('123456');
+    await t.pumpWidget(app(store,FakeServer()));
+    await openPin(t,'123456');
+    Future<void> tap(String label)async{
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+    }
+    await tap('أعمالي');
+    await tap('يومي');
+    expect(find.text('مهام يومي إن شاء الله'),findsOneWidget);
+    await tap('يومي');
+    await t.enterText(find.byType(TextField).first,'اختبار');
+    await t.enterText(find.byType(TextField).last,'ملاحظة');
+    await tap('إضافة لليوم');
+    expect(find.text('ملاحظة'),findsOneWidget);
+    await tap('لم تبدأ');
+    await tap('قيد التنفيذ');
+    await tap('نقل للفائتة');
+    await tap('الفائتة');
+    await tap('إرجاع لليوم');
+    await tap('اليوم');
+    await t.tap(find.byTooltip('إكمال المهمة'));
+    await t.pumpAndSettle();
+    expect(store.book(key).tasks.values.single.status,DayStatus.done);
+    await tap('المزيد');
+    await tap('قائمة المسواك');
+    await tap('المزيد');
+    await tap('الحسابات');
+    await tap('يومي');
+    expect(find.text('اختبار'),findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('manual mode: operations stay queued until pushed from the pending list', (t) async {
     t.view.physicalSize = const Size(1080, 2400); // a phone screen, so the whole list shows
     addTearDown(t.view.reset);
@@ -213,6 +280,9 @@ void main() {
     expect(find.textContaining('ماكو دفتر بهذا الرمز'), findsOneWidget);
     await t.tap(find.text('نعم'));
     await t.pumpAndSettle();
+    expect(find.text('مهام يومي إن شاء الله'), findsOneWidget);
+    await t.tap(find.text('الدكاكين'));
+    await t.pumpAndSettle();
     expect(find.text('مجموع اللي علي هسه'), findsOneWidget);
     expect(find.text('☁️ ✔'), findsOneWidget); // uploaded right away
     await t.pumpWidget(const SizedBox()); // stop the sync timer
@@ -221,6 +291,9 @@ void main() {
     await t.pumpWidget(app(await Store.load(), server));
     await openPin(t, '444444');
     expect(find.textContaining('ماكو دفتر'), findsNothing); // found on the server: opens directly
+    expect(find.text('مهام يومي إن شاء الله'), findsOneWidget);
+    await t.tap(find.text('الدكاكين'));
+    await t.pumpAndSettle();
     expect(find.text('مجموع اللي علي هسه'), findsOneWidget);
     expect(server.rows.length, 4); // still one copy of the book
     await t.pumpWidget(const SizedBox());
@@ -254,6 +327,9 @@ void main() {
     await openPin(t, '9999'); // not on the server: 4 digits can't start a book
     expect(find.text('الرمز 6 أرقام'), findsOneWidget);
     await openPin(t, '4321');
+    expect(find.text('مهام يومي إن شاء الله'), findsOneWidget);
+    await t.tap(find.text('الدكاكين'));
+    await t.pumpAndSettle();
     expect(find.text('مجموع اللي علي هسه'), findsOneWidget);
     expect(find.textContaining('3,000', findRichText: true), findsWidgets); // its purchase came down
     await t.pumpWidget(const SizedBox());

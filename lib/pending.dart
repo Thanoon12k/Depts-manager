@@ -40,6 +40,11 @@ class _PendingPageState extends State<PendingPage> {
       return '${iqd(x['amount'] as int)} د.ع · ${shop(x['shop'])}${note.isEmpty ? '' : ' · $note'}';
     }
     switch (e['t']) {
+      case 'day_add': return 'مهمة جديدة · ${e['title']}';
+      case 'day_edit': return 'تعديل مهمة · ${e['title']}';
+      case 'day_state': return 'حالة مهمة · ${b.tasks[e['task']]?.title??'يومي'}';
+      case 'day_order': return 'تغيير ترتيب المهام';
+      case 'day_delete': return 'حذف مهمة من يومي';
       case 'project': return 'مشروع · ${e['name']}';
       case 'cash_remove': return 'حذف حركة مالية من أعمالي';
       case 'cash':

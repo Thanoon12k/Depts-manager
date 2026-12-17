@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'pending.dart';
 import 'accounts.dart';
 import 'work.dart';
+import 'daily.dart';
 import 'shopping.dart';
 import 'store.dart';
 import 'sync.dart';
@@ -28,7 +29,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final _amount = TextEditingController(), _note = TextEditingController();
   final _scroll = ScrollController(), _amountFocus = FocusNode();
   String? _shop;
-  String? _page, _person;
+  String? _page = 'يومي', _person;
+  final _daily = GlobalKey<DailyPageState>();
 
   String _date = today();
   bool _syncing = false, _offline = false;
@@ -157,10 +159,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final shops = [..._b.shops]..sort((a, b) => _b.shopBalance(b.id).compareTo(_b.shopBalance(a.id)));
-    return Scaffold(
+    final nested = _page=='قائمة المسواك'||_page=='الحسابات';
+    return PopScope(canPop:!nested,onPopInvokedWithResult:(popped,result){
+      if(!popped && nested)setState(()=>_page='المزيد');
+    },child:Scaffold(
       appBar: AppBar(
+        leading:nested?BackButton(onPressed:()=>setState(()=>_page='المزيد')):null,
         titleSpacing: 16,
-        title: const FittedBox(
+        title: _page=='يومي' ? const FittedBox(fit:BoxFit.scaleDown,
+          child:Text('مهام يومي إن شاء الله',style:TextStyle(fontWeight:FontWeight.w800)))
+          : const FittedBox(
           fit: BoxFit.scaleDown,
           alignment: AlignmentDirectional.centerStart,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -180,7 +188,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ),
       bottomNavigationBar: _navigation(),
       body: SafeArea(
-        child: _page == 'أعمالي' ? WorkPage(book:_b, record:_record)
+        child: _page == 'يومي' ? DailyPage(key:_daily,book:_b,record:_record)
+          : _page == 'المزيد' ? _more()
+          : _page == 'أعمالي' ? WorkPage(book:_b, record:_record)
           : _page == 'الحسابات' ? AccountsSummary(book: _b)
           : _page == 'قائمة المسواك' ? ShoppingPage(book: _b, record: _record)
           : _page == 'قوائم خاصة' ? PersonalLists(book: _b, selected: _person, record: _record, select: (id) => setState(() => _person = id))
@@ -201,17 +211,29 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
         ),
       ),
-    );
+    ));
   }
+
+  Widget _more() => ListView(padding:const EdgeInsets.all(16),children:[
+    for(final (label,icon,color) in const [
+      ('الحسابات',Icons.insights_rounded,AppColors.credit),
+      ('قائمة المسواك',Icons.shopping_basket_rounded,AppColors.good),
+    ]) Panel(child:ListTile(
+      leading:CircleAvatar(backgroundColor:color.withValues(alpha:.1),child:Icon(icon,color:color)),
+      title:Text(label,style:const TextStyle(fontWeight:FontWeight.bold)),
+      trailing:const Icon(Icons.chevron_right),
+      onTap:()=>setState(()=>_page=label))),
+  ]);
 
   Widget _navigation() {
     const tabs = <(String?,String,IconData,Color)>[
-      (null,'الرئيسية',Icons.home_rounded,Color(0xFFE8552A)),
+      (null,'الدكاكين',Icons.storefront_rounded,Color(0xFFE8552A)),
       ('قوائم خاصة','الأشخاص',Icons.people_alt_rounded,Color(0xFF8658CB)),
+      ('يومي','يومي',Icons.add_rounded,AppColors.accent),
       ('أعمالي','أعمالي',Icons.work_rounded,Color(0xff08766d)),
-      ('الحسابات','الحسابات',Icons.insights_rounded,Color(0xFF0284C7)),
-      ('قائمة المسواك','المسواك',Icons.shopping_basket_rounded,Color(0xFF15A36B)),
+      ('المزيد','المزيد',Icons.more_horiz_rounded,AppColors.credit),
     ];
+    final active = _page=='الحسابات'||_page=='قائمة المسواك'?'المزيد':_page;
     final reduce = MediaQuery.of(context).disableAnimations;
     final duration = reduce ? Duration.zero : const Duration(milliseconds: 260);
     return SafeArea(top:false,child:Padding(padding:const EdgeInsets.fromLTRB(12,8,12,12),child:Container(
@@ -221,20 +243,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         boxShadow:const [BoxShadow(color:Color(0x223A2A10),blurRadius:20,offset:Offset(0,8)),
           BoxShadow(color:Color(0x11000000),blurRadius:4,offset:Offset(0,2))]),
       child:Row(children:[for(final (page,label,icon,color) in tabs)
-        Expanded(child:Semantics(selected:_page==page,button:true,child:InkWell(
+        Expanded(child:Semantics(selected:active==page,button:true,child:InkWell(
           borderRadius:BorderRadius.circular(22),onTap:(){
+            if(page=='يومي' && _page==page){_daily.currentState?.add();return;}
             if(_page==page && _person==null)return;
             FocusScope.of(context).unfocus();HapticFeedback.selectionClick();
             setState((){_page=page;_person=null;});
           },child:Column(mainAxisSize:MainAxisSize.min,children:[
             AnimatedContainer(duration:duration,curve:Curves.easeOutBack,
-              transform:Matrix4.translationValues(0,_page==page?-4:0,0),
-              width:46,height:40,decoration:BoxDecoration(borderRadius:BorderRadius.circular(16),
-                gradient:LinearGradient(colors:_page==page?[color,color.withValues(alpha:.72)]:[Colors.white,AppColors.panel2]),
-                boxShadow:_page==page?[BoxShadow(color:color.withValues(alpha:.35),blurRadius:8,offset:const Offset(0,4))]:[]),
-              child:Icon(icon,color:_page==page?Colors.white:AppColors.muted,size:23)),
+              transform:Matrix4.translationValues(0,page=='يومي'?-6:active==page?-4:0,0),
+              width:page=='يومي'?54:46,height:page=='يومي'?54:40,decoration:BoxDecoration(borderRadius:BorderRadius.circular(page=='يومي'?30:16),
+                gradient:LinearGradient(colors:page=='يومي'?const [AppColors.accent2,AppColors.accent]:active==page?[color,color.withValues(alpha:.72)]:[Colors.white,AppColors.panel2]),
+                boxShadow:active==page?[BoxShadow(color:color.withValues(alpha:.35),blurRadius:8,offset:const Offset(0,4))]:[]),
+              child:Icon(icon,color:active==page||page=='يومي'?Colors.white:AppColors.muted,size:page=='يومي'?36:23)),
             const SizedBox(height:3),
-            Text(label,maxLines:1,style:TextStyle(fontSize:11,fontWeight:_page==page?FontWeight.w800:FontWeight.w600,color:_page==page?color:AppColors.muted)),
+            Text(label,maxLines:1,style:TextStyle(fontSize:11,fontWeight:active==page?FontWeight.w800:FontWeight.w600,color:active==page?color:AppColors.muted)),
           ])))),
       ]),
     )));
