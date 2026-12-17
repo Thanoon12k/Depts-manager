@@ -4,9 +4,9 @@ const stages = ['تفاوض مع العميل','جاري العمل','متوقف
 const cashKinds = {'receipt':'دفعة مستلمة','cost':'مصروف مشروع','private':'مصروف شخصي'};
 
 class WorkProject {
-  final String id, name, description, date, stage, avatar;
+  final String id, name, description, date, stage, avatar, time;
   final int price;
-  WorkProject(this.id, this.name, this.description, this.date, this.stage, this.avatar, this.price);
+  WorkProject(this.id, this.name, this.description, this.date, this.stage, this.avatar, this.price, this.time);
 }
 
 class Movement {
@@ -59,7 +59,7 @@ class WorkLedger {
       final name = e['name'] as String;
       if (project.isEmpty || price < 0 || name.trim().isEmpty || !stages.contains(e['stage'])) return;
       projects[project] = WorkProject(project, name, e['description'] as String,
-        date, e['stage'] as String, e['avatar'] as String, price);
+        date, e['stage'] as String, e['avatar'] as String, price, e['time'] as String? ?? '');
       return;
     }
     final kind = e['kind'] as String;

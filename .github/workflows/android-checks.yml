@@ -2,7 +2,7 @@ name: Flutter checks and Android package
 on:
   workflow_dispatch:
   push:
-    branches: [feature/work-ledger-18, main]
+    branches: [feature/work-ledger-18]
 permissions:
   contents: read
 jobs:
@@ -23,8 +23,9 @@ jobs:
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
       - run: flutter build apk --release
+      - run: mv build/app/outputs/flutter-apk/app-release.apk Debts-Book-1.8.0.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Debts-Book-Android
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: Debts-Book-1.8.0.apk
           if-no-files-found: error

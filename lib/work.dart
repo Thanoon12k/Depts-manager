@@ -85,7 +85,7 @@ class _WorkPageState extends State<WorkPage>{
     final items=work.projects.values.where((p)=>(stage=='كل الحالات'||p.stage==stage)&&
       '${p.name} ${p.description}'.toLowerCase().contains(search)).toList()
       ..sort((a,b)=>switch(_sorts.indexOf(sort)){
-        0=>b.date.compareTo(a.date),1=>a.date.compareTo(b.date),
+        0=>(b.date+b.time).compareTo(a.date+a.time),1=>(a.date+a.time).compareTo(b.date+b.time),
         2=>b.price.compareTo(a.price),_=>a.price.compareTo(b.price)});
     return [
       Panel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -117,7 +117,7 @@ class _WorkPageState extends State<WorkPage>{
           const SizedBox(width:12),
           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text(p.name,style:_heading),
-            Text('${p.stage}  •  ${p.date}',style:TextStyle(color:color,fontSize:13))])),
+            Text('${p.stage}  •  ${p.date} ${p.time}',style:TextStyle(color:color,fontSize:13))])),
           if(!open)const Icon(Icons.chevron_right),
         ]),
         if(p.description.isNotEmpty)Padding(padding:const EdgeInsets.only(top:10),
@@ -229,6 +229,7 @@ class _EditorState extends State<_Editor>{
   late String name=p?.name??'', note=project?p?.description??'':'',
     avatar=p?.avatar??_avatars.first, stage=p?.stage??stages[1];
   late DateTime day=project&&p!=null?DateTime.parse(p!.date):DateTime.now();
+  late String time=p?.time??now().substring(11,16);
   int amount=0;
 
   void submit(){
@@ -238,7 +239,7 @@ class _EditorState extends State<_Editor>{
       'date':ymd(day),
       if(project)...{
         't':'project','project':p?.id??newId(),'name':name,'stage':stage,
-        'description':note,'avatar':avatar,'price':amount,
+        'description':note,'time':time,'avatar':avatar,'price':amount,
       }else ...{
         't':'cash','kind':widget.kind,if(p!=null)'project':p!.id,
         'amount':amount,'note':note,
@@ -274,6 +275,12 @@ class _EditorState extends State<_Editor>{
         label:Text('${project?"تاريخ استلام المشروع":"تاريخ الحركة"}  •  ${ymd(day)}'),onPressed:()async{
           final d=await _pick(context,day);
           if(mounted&&d!=null)setState(()=>day=d);
+        }),
+      if(project)TextButton.icon(icon:const Icon(Icons.schedule),
+        label:Text('وقت الاستلام  •  ${time.isEmpty?"تحديد":time}'),onPressed:()async{
+          final t=await showTimePicker(context:context,initialTime:TimeOfDay.fromDateTime(
+            DateTime.tryParse('2000-01-01 $time')??DateTime.now()));
+          if(t!=null&&mounted)setState(()=>time='${two(t.hour)}:${two(t.minute)}');
         }),
       TextFormField(initialValue:note,maxLines:3,maxLength:project?1200:300,
         decoration:InputDecoration(labelText:project?'تفاصيل المشروع':'تفاصيل الحركة'),
