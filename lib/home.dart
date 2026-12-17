@@ -250,7 +250,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             FocusScope.of(context).unfocus();HapticFeedback.selectionClick();
             setState((){_page=page;_person=null;});
           },child:Column(mainAxisSize:MainAxisSize.min,children:[
-            AnimatedContainer(duration:duration,curve:Curves.easeOutBack,
+            AnimatedContainer(duration:duration,curve:Curves.easeOutCubic,
               transform:Matrix4.translationValues(0,page=='يومي'?-6:active==page?-4:0,0),
               width:page=='يومي'?54:46,height:page=='يومي'?54:40,decoration:BoxDecoration(borderRadius:BorderRadius.circular(page=='يومي'?30:16),
                 gradient:LinearGradient(colors:page=='يومي'?const [AppColors.accent2,AppColors.accent]:active==page?[color,color.withValues(alpha:.72)]:[Colors.white,AppColors.panel2]),
