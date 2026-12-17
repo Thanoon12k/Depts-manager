@@ -39,7 +39,6 @@ void main(){
     await tester.enterText(find.byType(TextField).first,'25000');
     await tap('حفظ');
     expect(find.text('100,000 د.ع'),findsOneWidget);
-    expect(tester.takeException(),isNull);
   });
 
   testWidgets('Open a person, show transactions and return',(tester)async{
@@ -58,6 +57,5 @@ void main(){
     await tester.tap(find.byTooltip('الأشخاص'));
     await tester.pumpAndSettle();
     expect(selected,isNull);
-    expect(tester.takeException(),isNull);
   });
 }

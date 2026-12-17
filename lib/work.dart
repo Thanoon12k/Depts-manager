@@ -41,7 +41,7 @@ class _WorkPageState extends State<WorkPage>{
   Future<void> edit({WorkProject? project,String? kind})async{
     final data=await showModalBottomSheet<Map<String,dynamic>>(context:context,
       isScrollControlled:true,useSafeArea:true,showDragHandle:true,
-      builder:(_)=>_Editor(project:project,kind:kind,received:project==null?0:work.report(project:project.id).received));
+      builder:(_)=>Directionality(textDirection:TextDirection.rtl,child:_Editor(project:project,kind:kind,received:project==null?0:work.report(project:project.id).received)));
     if(data==null||!mounted)return;
     if(kind=='receipt' && project!=null){
       final current=work.projects[project.id];
@@ -136,7 +136,7 @@ class _WorkPageState extends State<WorkPage>{
   List<Widget> detail(WorkProject p){
     final totals=work.report(project:p.id);
     return [
-      Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+      Wrap(alignment:WrapAlignment.spaceBetween,children:[
         TextButton.icon(onPressed:()=>setState(()=>selected=null),icon:const Icon(Icons.arrow_back),label:const Text('المشاريع')),
         TextButton.icon(onPressed:()=>edit(project:p),icon:const Icon(Icons.edit_outlined),label:const Text('تعديل المشروع'))]),
       card(p,totals,open:true),
@@ -160,7 +160,7 @@ class _WorkPageState extends State<WorkPage>{
     return [
       Panel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         _menu('الفترة',_periods[period],_periods,(s)=>setState(()=>period=_periods.indexOf(s))),
-        if(period!=3)Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+        if(period!=3)Wrap(alignment:WrapAlignment.spaceBetween,children:[
           IconButton(tooltip:'السابق',onPressed:()=>shift(-1),icon:const Icon(Icons.arrow_back)),
           TextButton(onPressed:()async{
             final d=await _pick(context,day);

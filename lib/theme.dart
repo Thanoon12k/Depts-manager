@@ -75,7 +75,7 @@ class Panel extends StatelessWidget {
               ? null
               : BoxDecoration(border: BorderDirectional(start: BorderSide(color: edge!, width: 6))),
           padding: const EdgeInsets.all(16),
-          child: child,
+          child: Material(type:MaterialType.transparency,child:child),
         ),
       );
 }
