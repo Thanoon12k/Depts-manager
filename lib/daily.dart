@@ -88,7 +88,7 @@ class DailyPageState extends State<DailyPage> with WidgetsBindingObserver {
           FilledButton(onPressed:(){
             if(form.currentState!.validate())Navigator.pop(ctx,true);
           },child:Text(task==null?'إضافة لليوم':'حفظ التعديل')),
-        ]))))));
+        ])))));
     if(!mounted||ok!=true)return;
     final saved=await save({'t':task==null?'day_add':'day_edit','task':task?.id??newId(),
       'title':title.trim(),'description':description.trim(),'day':today()});
