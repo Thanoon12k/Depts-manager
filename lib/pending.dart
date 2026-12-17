@@ -40,6 +40,11 @@ class _PendingPageState extends State<PendingPage> {
       return '${iqd(x['amount'] as int)} د.ع · ${shop(x['shop'])}${note.isEmpty ? '' : ' · $note'}';
     }
     switch (e['t']) {
+      case 'project': return 'مشروع · ${e['name']}';
+      case 'cash_remove': return 'حذف حركة مالية من أعمالي';
+      case 'cash':
+        final project = b.work.projects[e['project']];
+        return [cashKinds[e['kind']], if(project != null) project.name, '${iqd(e['amount'])} د.ع', e['date']].join(' · ');
       case 'shopping_add':
         return '🛒 إضافة غرض · ${e['name']} · ${e['month']}';
       case 'shopping_edit':
