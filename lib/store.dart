@@ -214,7 +214,7 @@ class Book {
     switch (e['t']) {
       case 'day_add' || 'day_edit' || 'day_state' || 'day_order' || 'day_delete':
         applyDayEvent(tasks,e);
-      case 'project' || 'cash' || 'cash_remove':
+      case 'project_remove' || 'cash_edit' || 'project' || 'cash' || 'cash_remove':
         work.apply(e);
       case 'person':
         final id = e['person'] as String;
@@ -232,6 +232,17 @@ class Book {
       case 'unperson':
         final id = e['person'] as String;
         if (people[id]?.entries.isEmpty == true) people.remove(id);
+      case 'personal_edit':
+        final account = people[e['person']];
+        if (account == null) return;
+        final index = account.entries.indexWhere((x) => x.id == e['entry']);
+        final amount = e['amount'] as int;
+        if (index < 0 || amount <= 0) return;
+        final old = account.entries[index];
+        final change = old.change > 0 ? amount : -amount;
+        account.entries[index] = PersonalEntry(change, e['date'] as String,
+            e['note'] as String, old.id);
+        account.outstanding += change - old.change;
       case 'personal_del':
         final account = people[e['person']];
         if (account != null) {
@@ -269,6 +280,15 @@ class Book {
         shop == null ? shops.add(Shop(shopId, e['name'])) : shop.name = e['name'];
       case 'unshop':
         if (shop != null && openEntries(shop.id).isEmpty) shops.remove(shop);
+      case 'shop_edit':
+        final index = entries.indexWhere((x) => x.id == e['entry'] && x.shop == shopId);
+        final amount = e['amount'] as int;
+        if (index < 0 || amount <= 0 || shop == null) return;
+        final old = entries[index];
+        entries[index] = Entry(id: old.id, shop: old.shop, kind: old.kind,
+            amount: amount, date: e['date'] as String, note: e['note'] as String,
+            created: old.created);
+        _settleIfZero(shop, e);
       case 'del':
         entries.removeWhere((x) => x.id == e['entry']);
       case 'buy' || 'pay':

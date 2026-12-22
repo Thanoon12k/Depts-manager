@@ -223,6 +223,25 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       title:Text(label,style:const TextStyle(fontWeight:FontWeight.bold)),
       trailing:const Icon(Icons.chevron_right),
       onTap:()=>setState(()=>_page=label))),
+    Panel(child: ListTile(
+      leading: const Icon(Icons.smart_toy_outlined),
+      title: const Text('ربط مساعد ذكي (MCP)'),
+      onTap: () => showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('ربط دفتر الدين'),
+          content: const Text('شغّل mcp/server.mjs على حاسوبك واضبط DEBTS_BOOK_CODE في إعدادات المساعد المحلي. فعّل DEBTS_WRITE بقيمة 1 للسماح بالتعديل.\\n\\nرمز المزامنة يتيح الوصول الكامل للدفتر. لا ترسله بالمحادثة ولا تشاركه مع أحد. امسح الحافظة بعد الإعداد.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+            TextButton(onPressed: () async {
+              if (!mounted) { Navigator.pop(ctx); return; }
+              await Clipboard.setData(ClipboardData(text: _saved.sync));
+              if (ctx.mounted) Navigator.pop(ctx);
+            }, child: const Text('نسخ الرمز السري')),
+          ],
+        ),
+      ),
+    )),
   ]);
 
   Widget _navigation() {

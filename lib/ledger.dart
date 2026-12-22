@@ -44,6 +44,11 @@ class WorkLedger {
 
   void apply(Map<String,dynamic> e) {
     final id = e['id'] as String;
+    if (e['t'] == 'project_remove') {
+      final target = e['project'] as String;
+      if (!_rows.values.any((m) => m.project == target)) projects.remove(target);
+      return;
+    }
     if (e['t'] == 'cash_remove') {
       final target = e['entry'] as String;
       _removed.add(target);
@@ -60,6 +65,15 @@ class WorkLedger {
       if (project.isEmpty || price < 0 || name.trim().isEmpty || !stages.contains(e['stage'])) return;
       projects[project] = WorkProject(project, name, e['description'] as String,
         date, e['stage'] as String, e['avatar'] as String, price, e['time'] as String? ?? '');
+      return;
+    }
+    if (e['t'] == 'cash_edit') {
+      final old = _rows[e['entry']];
+      final amount = e['amount'] as int;
+      if (old != null && amount > 0) {
+        _rows[old.id] = Movement(old.id, old.project, old.kind, date,
+            e['note'] as String, amount);
+      }
       return;
     }
     final kind = e['kind'] as String;
