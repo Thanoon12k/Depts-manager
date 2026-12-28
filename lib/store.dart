@@ -8,8 +8,7 @@
 // it in time order. New events wait in a queue on the phone and are uploaded whenever there is
 // internet (see sync.dart), so the same book can be kept on several phones.
 //
-// A 6-digit PIN is the book: the same PIN opens the same book on every phone, because the book's
-// code on the server is derived from it. Different PINs keep separate books.
+// A PIN unlocks a book locally; a cryptographically random token is separate.
 import 'dart:convert';
 import 'dart:math';
 
@@ -19,7 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 part 'ledger.dart';
 part 'day_task.dart';
 
-const defaultShops = ['دكان أحمد أنس', 'دكان ابن هذال', 'دكان عمار (مخضر)', 'مول حبش'];
+const defaultShops = ['الدكان الأول', 'الدكان الثاني', 'الدكان الثالث', 'المتجر'];
 const creditNote = 'رصيد زايد من الحساب السابق';
 
 const _dbKey = 'debts_db';
@@ -55,8 +54,8 @@ int? parseAmount(String raw) {
 /// A new book's PIN: 6 digits. (Version 1.5 made 4-digit books; those still open.)
 bool validPin(String p) => RegExp(r'^\d{6}$').hasMatch(p);
 
-/// The book's code on the server for [pin]: the same on every phone.
-String syncCodeFor(String pin) => sha256.convert(utf8.encode('debts-book:$pin')).toString().substring(0, 32);
+/// A shareable sync token is independent of the local PIN.
+bool validSyncCode(String code) => RegExp(r'^[a-f0-9]{64}$').hasMatch(code);
 
 /// 1234567 -> "1,234,567"
 String iqd(int n) {
@@ -365,6 +364,9 @@ class Saved {
   final List<Map<String, dynamic>> events;
   final Set<String> pending;
   int after;
+  bool consent = false;
+  bool everSynced = false;
+  String? legacySync; // retained locally for recovery; never sent by the new API.
   bool auto = true; // false: queued events go up only when the person pushes them
   Saved(this.sync, this.events, this.pending, this.after);
 
@@ -378,7 +380,10 @@ class Saved {
       [for (final e in j['events']) Map<String, dynamic>.from(e)],
       {...(j['pending'] as List).cast<String>()},
       j['after'] ?? 0,
-    )..auto = j['auto'] ?? true;
+    )..auto = j['auto'] ?? true
+      ..consent = j['consent'] == true
+      ..everSynced = j['everSynced'] == true || j['consent'] == true
+      ..legacySync = j['legacySync'] as String?;
   }
   Map<String, dynamic> toJson() => {
     'sync': sync,
@@ -386,6 +391,9 @@ class Saved {
     'pending': [...pending],
     'after': after,
     'auto': auto,
+    'consent': consent,
+    'everSynced': everSynced,
+    if (legacySync != null) 'legacySync': legacySync,
   };
 
   /// A book saved by version 1 (plain shops/entries/archive): turned into events, all queued.
@@ -479,29 +487,47 @@ class Store {
   /// Points this book at another phone's book: everything here is uploaded into it.
   Future<void> join(String key, String code) {
     final s = _books[key]!;
+    if (!validSyncCode(code)) throw ArgumentError('Invalid sync code');
     s.sync = code;
     s.after = 0;
     s.pending.addAll([for (final e in s.events) e['id']]);
     return save();
   }
 
-  /// Opens this phone's book of [pin], or null. A book from an older version (random code)
-  /// moves to the PIN's code, so other phones with the same PIN reach it.
+  /// Opens a local book and safely upgrades cached history to a distinct token.
   Future<String?> unlock(String pin) async {
     final key = pinKey(pin);
     final s = _books[key];
     if (s == null) return null;
-    if (s.sync != syncCodeFor(pin)) await join(key, syncCodeFor(pin));
+    if (!validSyncCode(s.sync)) {
+      s.legacySync = s.sync;
+      s.sync = hex(64);
+      s.after = 0;
+      s.pending.addAll(s.events.map((e) => e['id'] as String));
+      s.consent = false;
+      s.everSynced = false;
+      await save();
+    }
     return key;
   }
 
-  /// Starts the book of [pin] on this phone. If other phones already have it, the next sync
-  /// downloads their changes.
-  Future<String> create(String pin) async {
+  /// A new book belongs to this device until the user opts in to sync.
+  Future<String> create(String pin, {String? code}) async {
     final key = pinKey(pin);
-    final ev = startEvents();
-    _books[key] = Saved(syncCodeFor(pin), ev, {for (final e in ev) e['id']}, 0);
+    if (_books.containsKey(key)) throw StateError('PIN already in use');
+    if (code != null && !validSyncCode(code)) throw ArgumentError('Invalid sync code');
+    final ev = code == null ? startEvents() : <Map<String, dynamic>>[];
+    _books[key] = Saved(code ?? hex(64), ev, {for (final e in ev) e['id']}, 0)
+      ..consent = code != null
+      ..everSynced = code != null;
     await save();
     return key;
+  }
+
+  Future<void> removeLocal(String key) async {
+    _books.remove(key);
+    final broken = _db['broken'];
+    if (broken is Map) broken.remove(key);
+    await save();
   }
 }
