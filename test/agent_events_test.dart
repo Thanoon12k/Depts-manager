@@ -9,7 +9,7 @@ void main() {
         'at': '2026-01-01 10:00:${two(events.length)}.000', ...fields});
     }
     const row = {'date': '2026-01-01', 'amount': 30, 'note': ''};
-    const edit = {...row, 'amount': 20};
+    final edit = {...row, 'amount': 20};
     add('buy', {...row, 'shop': 's'});
     add('receive', {...row, 'person': 'p'});
     add('project', {'project': 'a', 'name': 'A', 'description': '',
