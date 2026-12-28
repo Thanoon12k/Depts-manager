@@ -16,8 +16,10 @@ class FakeServer {
 
   late final client = MockClient((r) async {
     if (!online) throw http.ClientException('no internet');
-    final b = jsonDecode(r.body);
-    if (r.url.path.endsWith('/debts_push')) {
+    final b = jsonDecode(r.body) as Map<String, dynamic>;
+    b['p_book'] = r.headers['x-yawmi-token'];
+    expect(validSyncCode(b['p_book'] as String), true);
+    if (r.url.path.endsWith('/yawmi_v2_push')) {
       var n = 0;
       for (final e in b['p_events']) {
         if (rows.any((x) => x.book == b['p_book'] && x.event['id'] == e['id'])) continue;
@@ -37,7 +39,9 @@ class FakeServer {
 Future<(Store, String)> phone(String pin) async {
   SharedPreferences.setMockInitialValues({});
   final s = await Store.load();
-  return (s, await s.create(pin));
+  final k = await s.create(pin);
+  s.saved(k)!.consent = true;
+  return (s, k);
 }
 
 Map<String, dynamic> buy(String shop, int n) => {'t': 'buy', 'shop': shop, 'amount': n, 'date': today(), 'note': ''};
@@ -68,8 +72,8 @@ void main() {
     expect(validPin('١٢٣٤٥٦'), false); // the lock page turns Arabic digits to Latin first
     expect(validPin(latinDigits('١٢٣٤٥٦')), true);
     expect(validPin('1234'), false);
-    expect(syncCodeFor('1234'), syncCodeFor('1234'));
-    expect(syncCodeFor('1234'), isNot(syncCodeFor('4321')));
+    expect(validSyncCode(hex(64)), true);
+    expect(validSyncCode('123456'), false);
   });
 
   test('paying a shop off archives it and keeps overpayment as credit', () async {
@@ -102,7 +106,7 @@ void main() {
     expect(server.rows.length, 5);
   });
 
-  test('a second phone with the same PIN gets the same book, both ways', () async {
+  test('a second phone with the private token gets the same book, both ways', () async {
     final server = FakeServer();
     final (a, ka) = await phone('1111');
     await a.record(ka, buy('d2', 9000));
@@ -110,7 +114,8 @@ void main() {
     await syncBook(a, ka, client: server.client);
 
     final (b, kb) = await phone('1111');
-    expect(b.saved(kb)!.sync, a.saved(ka)!.sync);
+    expect(b.saved(kb)!.sync, isNot(a.saved(ka)!.sync));
+    await b.join(kb, a.saved(ka)!.sync);
     await syncBook(b, kb, client: server.client);
     expect(server.rows.length, 6); // the default shops are stored once
     expect(b.book(kb).shopBalance('d2'), 9000);
@@ -129,15 +134,20 @@ void main() {
     expect(c.book(kc).archive, isEmpty);
   });
 
-  test('a book from an older version moves to its PIN code when opened', () async {
+  test('local legacy history gets a random token without uploading', () async {
     final server = FakeServer();
     final (a, ka) = await phone('123456');
     a.saved(ka)!.sync = '0123456789abcdef0123456789abcdef'; // the random code older versions made
     await a.record(ka, buy('d1', 4000));
     expect(await a.unlock('123456'), ka);
-    expect(a.saved(ka)!.sync, syncCodeFor('123456'));
+    expect(validSyncCode(a.saved(ka)!.sync), true);
+    expect(a.saved(ka)!.consent, false);
+    expect(a.book(ka).shopBalance('d1'), 4000);
     await syncBook(a, ka, client: server.client);
-    expect(await bookExists(syncCodeFor('123456'), client: server.client), true);
+    expect(server.rows, isEmpty);
+    a.saved(ka)!.consent = true;
+    await syncBook(a, ka, client: server.client);
+    expect(await bookExists(a.saved(ka)!.sync, client: server.client), true);
   });
 
   test('one queued operation can be uploaded on its own', () async {
@@ -232,8 +242,8 @@ void main() {
     await t.tap(find.text('⏳ 5'));
     await t.pumpAndSettle();
     expect(find.text('⏳ العمليات المعلقة (5)'), findsOneWidget);
-    await t.scrollUntilVisible(find.textContaining('🛒 مسواك 2,500 د.ع · دكان أحمد أنس'), 200);
-    expect(find.textContaining('🛒 مسواك 2,500 د.ع · دكان أحمد أنس'), findsOneWidget);
+    await t.scrollUntilVisible(find.textContaining('🛒 مسواك 2,500 د.ع · الدكان الأول'), 200);
+    expect(find.textContaining('🛒 مسواك 2,500 د.ع · الدكان الأول'), findsOneWidget);
     await t.tap(find.text('⬆ ارفع').first);
     await t.pumpAndSettle();
     expect(server.rows.length, 1);
@@ -271,68 +281,34 @@ void main() {
     expect(s.saved('k')!.pending.length, 5);
   });
 
-  testWidgets('a new PIN asks before making a book; the same PIN on another phone opens it', (t) async {
+  testWidgets('new PIN creates local book without network consent', (t) async {
     final server = FakeServer();
-    await t.pumpWidget(app(await Store.load(), server));
+    final store = await Store.load();
+    await t.pumpWidget(app(store, server));
     await openPin(t, '12');
     expect(find.text('الرمز 6 أرقام'), findsOneWidget);
-    await openPin(t, '٤٤٤٤٤٤'); // Arabic digits work too
-    expect(find.textContaining('ماكو دفتر بهذا الرمز'), findsOneWidget);
+    await openPin(t, '٤٤٤٤٤٤');
+    expect(find.textContaining('ماكو دفتر محلي'), findsOneWidget);
     await t.tap(find.text('نعم'));
     await t.pumpAndSettle();
     expect(find.text('مهام يومي إن شاء الله'), findsOneWidget);
-    await t.tap(find.text('الدكاكين'));
-    await t.pumpAndSettle();
-    expect(find.text('مجموع اللي علي هسه'), findsOneWidget);
-    expect(find.text('☁️ ✔'), findsOneWidget); // uploaded right away
-    await t.pumpWidget(const SizedBox()); // stop the sync timer
-
-    SharedPreferences.setMockInitialValues({}); // another phone
-    await t.pumpWidget(app(await Store.load(), server));
-    await openPin(t, '444444');
-    expect(find.textContaining('ماكو دفتر'), findsNothing); // found on the server: opens directly
-    expect(find.text('مهام يومي إن شاء الله'), findsOneWidget);
-    await t.tap(find.text('الدكاكين'));
-    await t.pumpAndSettle();
-    expect(find.text('مجموع اللي علي هسه'), findsOneWidget);
-    expect(server.rows.length, 4); // still one copy of the book
+    expect(server.rows, isEmpty);
+    final saved = store.saved(store.pinKey('444444'))!;
+    expect(saved.consent, false);
+    expect(validSyncCode(saved.sync), true);
     await t.pumpWidget(const SizedBox());
   });
 
-  testWidgets('offline, a new PIN still opens after asking, and its changes wait', (t) async {
-    final server = FakeServer()..online = false;
-    await t.pumpWidget(app(await Store.load(), server));
-    await openPin(t, '123456');
-    expect(find.textContaining('ماكو إنترنت حتى أدور'), findsOneWidget);
-    await t.tap(find.text('نعم'));
-    await t.pumpAndSettle();
-    expect(find.text('⏳ 4'), findsOneWidget);
-    await t.tap(find.text('🔒 قفل'));
-    await t.pumpAndSettle();
-    server.online = true;
-    await openPin(t, '123456'); // on this phone now: no question
-    expect(find.text('☁️ ✔'), findsOneWidget);
-    expect(server.rows.length, 4);
-    await t.pumpWidget(const SizedBox());
-  });
-
-  testWidgets('a 4-digit book from version 1.5 still opens on another phone; no new ones', (t) async {
+  test('local PIN is not a network credential and disabled consent never uploads', () async {
     final server = FakeServer();
-    final (a, ka) = await phone('4321'); // made by version 1.5
+    final (a, ka) = await phone('123456');
+    final (b, kb) = await phone('123456');
+    expect(a.saved(ka)!.sync, isNot(b.saved(kb)!.sync));
+    a.saved(ka)!.consent = false;
     await a.record(ka, buy('d1', 3000));
     await syncBook(a, ka, client: server.client);
-
-    SharedPreferences.setMockInitialValues({});
-    await t.pumpWidget(app(await Store.load(), server));
-    await openPin(t, '9999'); // not on the server: 4 digits can't start a book
-    expect(find.text('الرمز 6 أرقام'), findsOneWidget);
-    await openPin(t, '4321');
-    expect(find.text('مهام يومي إن شاء الله'), findsOneWidget);
-    await t.tap(find.text('الدكاكين'));
-    await t.pumpAndSettle();
-    expect(find.text('مجموع اللي علي هسه'), findsOneWidget);
-    expect(find.textContaining('3,000', findRichText: true), findsWidgets); // its purchase came down
-    await t.pumpWidget(const SizedBox());
+    expect(server.rows, isEmpty);
+    expect(a.book(ka).shopBalance('d1'), 3000);
   });
 
   testWidgets('the app opens even when a saved book is unreadable', (t) async {
