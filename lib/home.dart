@@ -70,6 +70,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// the automatic calls then just download. Returns an error message, or null.
   Future<String?> _sync({bool manual = false, Set<String>? only}) async {
     if (!mounted) return null;
+    if (!_saved.consent) return 'المزامنة السحابية غير مفعلة';
     if (_syncing) return 'جاري رفع ثاني، جرب بعد شوية';
     setState(() => _syncing = true);
     String? err;
@@ -223,10 +224,100 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       title:Text(label,style:const TextStyle(fontWeight:FontWeight.bold)),
       trailing:const Icon(Icons.chevron_right),
       onTap:()=>setState(()=>_page=label))),
+    Panel(child: SwitchListTile(
+      title: const Text('المزامنة السحابية'),
+      subtitle: const Text('اختيارية: ترفع المهام والحسابات والأسماء والمبالغ إلى السحابة عبر اتصال آمن.'),
+      value: _saved.consent,
+      onChanged: _syncing ? null : (on) async {
+        if (on && !await confirm(context, 'توافق على إرسال بيانات هذا الدفتر (بما فيها الحسابات والمبالغ) إلى Supabase للمزامنة بين أجهزتك؟')) return;
+        if (!mounted) return;
+        setState(() {
+          _saved.consent = on;
+          if (on) _saved.everSynced = true;
+        });
+        await widget.store.save();
+        if (on) await _sync();
+      },
+    )),
+    if (_saved.legacySync != null) const Panel(child: Text('احتفظنا ببياناتك المحلية القديمة. قبل ربط أجهزة أخرى تأكد من اكتمال نقل سجلاتك القديمة مع الدعم.')),
+    Panel(child: ListTile(
+      leading: const Icon(Icons.lock_outline),
+      title: const Text('نسخ رمز ربط جهاز آخر'),
+      subtitle: const Text('الرمز السري يتيح الوصول الكامل إلى الدفتر؛ لا تشاركه مع أي شخص.'),
+      onTap: () async {
+        if (!_saved.consent) return _say('فعّل المزامنة أولاً.');
+        if (!await confirm(context, 'نسخ رمز المزامنة السري؟ استخدمه على جهازك الآخر فقط.')) return;
+        await Clipboard.setData(ClipboardData(text: _saved.sync));
+        if (mounted) _say('تم نسخ الرمز. امسح الحافظة بعد الربط.');
+      },
+    )),
+    Panel(child: ListTile(
+      leading: const Icon(Icons.link),
+      title: const Text('ربط هذا الدفتر بدفتر مزامن'),
+      subtitle: const Text('ادمج سجلات هذا الجهاز مع دفتر جهازك الآخر.'),
+      onTap: _syncing ? null : () async {
+        if (_saved.everSynced) return _say('هذا الدفتر سبق أن تزامن. لا يمكن تغيير رمز دفتر متزامن.');
+        final controller = TextEditingController();
+        final entered = await showDialog<String>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('رمز المزامنة الخاص'),
+            content: TextField(controller: controller, obscureText: true,
+              autocorrect: false, enableSuggestions: false),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx),
+              child: const Text('إلغاء')),
+              TextButton(onPressed: () => Navigator.pop(ctx, controller.text),
+                child: const Text('متابعة'))],
+          ),
+        );
+        controller.dispose();
+        if (entered == null || !mounted) return;
+        final code = entered.trim().toLowerCase();
+        if (!validSyncCode(code)) return _say('رمز غير صالح.');
+        if (!await confirm(context, 'سيتم إرسال جميع سجلات هذا الجهاز ودمجها مع الدفتر الآخر في السحابة. هل أنت متأكد؟')) return;
+        if (!mounted || _syncing) return;
+        setState(() => _syncing = true);
+        try {
+          if (!await bookExists(code)) { if (mounted) _say('الدفتر غير موجود.'); return; }
+          await widget.store.join(widget.bookKey, code);
+          _saved.consent = true;
+          _saved.everSynced = true;
+          await widget.store.save();
+        } catch (_) {
+          if (mounted) _say('تعذر الربط. بقيت بياناتك المحلية.');
+        } finally {
+          if (mounted) setState(() => _syncing = false);
+        }
+        if (mounted && _saved.consent) await _sync();
+      },
+    )),
+    Panel(child: ListTile(
+      leading: const Icon(Icons.privacy_tip_outlined),
+      title: const Text('الخصوصية وحذف البيانات'),
+      subtitle: const SelectableText('https://thanoon12k.github.io/Depts-manager/privacy-policy.html'),
+    )),
+    Panel(child: ListTile(
+      leading: const Icon(Icons.delete_forever_outlined),
+      title: const Text('حذف الدفتر وبيانات المزامنة نهائياً'),
+      onTap: _syncing ? null : () async {
+        if (!await confirm(context, 'حذف كل السجلات المحلية والسحابية لهذا الدفتر نهائياً؟ الأجهزة الأخرى تحتفظ بنسخها المحلية؛ احذفها منها أيضاً.')) return;
+        if (!mounted || _syncing) return;
+        setState(() => _syncing = true);
+        try {
+          if (_saved.everSynced) await deleteRemoteBook(_saved.sync);
+          await widget.store.removeLocal(widget.bookKey);
+          if (mounted) widget.onLock();
+        } catch (_) {
+          if (mounted) _say('تعذر تأكيد الحذف. بقيت البيانات على الجهاز؛ جرّب عند توفر الإنترنت.');
+        } finally {
+          if (mounted) setState(() => _syncing = false);
+        }
+      },
+    )),
     Panel(child: ListTile(
       leading: const Icon(Icons.smart_toy_outlined),
       title: const Text('ربط مساعد ذكي (MCP)'),
-      onTap: () => showDialog<void>(
+      onTap: !_saved.consent ? null : () => showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('ربط دفتر يومي'),

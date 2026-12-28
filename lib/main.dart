@@ -149,7 +149,7 @@ class _GateState extends State<Gate> with WidgetsBindingObserver {
   }
 }
 
-/// One field: the book's PIN. The same PIN opens the same book on any phone.
+/// A local PIN plus an optional private sync code for linking another device.
 class LockPage extends StatefulWidget {
   final Store store;
   final ExistsFn exists;
@@ -161,12 +161,15 @@ class LockPage extends StatefulWidget {
 
 class _LockPageState extends State<LockPage> {
   final _pin = TextEditingController();
+  final _code = TextEditingController();
+  bool _link = false;
   bool _busy = false;
   String? _msg;
 
   @override
   void dispose() {
     _pin.dispose();
+    _code.dispose();
     super.dispose();
   }
 
@@ -174,30 +177,30 @@ class _LockPageState extends State<LockPage> {
     if (_busy) return;
     final s = widget.store;
     final pin = latinDigits(_pin.text).trim();
-    final key = RegExp(r'^\d{4,6}$').hasMatch(pin) ? await s.unlock(pin) : null; // already on this phone
-    if (key != null) return widget.onOpen(key);
-    final old = RegExp(r'^\d{4}$').hasMatch(pin); // 4-digit books from version 1.5 open, but no new ones
-    if (!validPin(pin) && !old) return setState(() => _msg = 'الرمز 6 أرقام');
-    setState(() {
-      _busy = true;
-      _msg = null;
-    });
-    bool? found; // null: no internet to check
-    try {
-      found = await widget.exists(syncCodeFor(pin)).timeout(const Duration(seconds: 15));
-    } catch (_) {}
+    final key = RegExp(r'^\d{4,6}$').hasMatch(pin) ? await s.unlock(pin) : null;
     if (!mounted) return;
-    setState(() => _busy = false);
-    if (old && found != true) {
-      return setState(() => _msg = found == null ? 'ماكو إنترنت حتى أدور على الدفتر' : 'الرمز 6 أرقام');
-    }
-    if (found != true &&
-        !await confirm(context, found == false
-            ? 'ماكو دفتر بهذا الرمز. تسوي دفتر جديد بيه؟'
-            : 'ماكو إنترنت حتى أدور على الدفتر. تفتحه على هذا التلفون؟ إذا هو موجود بتلفون ثاني، ينزل أول ما يرجع الإنترنت.')) {
+    if (key != null) return widget.onOpen(key);
+    if (!validPin(pin)) return setState(() => _msg = 'الرمز 6 أرقام');
+    if (!_link) {
+      if (await confirm(context, 'ماكو دفتر محلي بهذا الرمز. تسوي دفتر جديد؟')) {
+        if (mounted) widget.onOpen(await s.create(pin));
+      }
       return;
     }
-    widget.onOpen(await s.create(pin));
+    final code = _code.text.trim().toLowerCase();
+    if (!validSyncCode(code)) return setState(() => _msg = 'رمز المزامنة غير صالح');
+    setState(() { _busy = true; _msg = null; });
+    try {
+      if (!await widget.exists(code)) {
+        if (mounted) setState(() => _msg = 'ما لقينا دفتر مزامن بهذا الرمز');
+        return;
+      }
+      if (mounted) widget.onOpen(await s.create(pin, code: code));
+    } catch (_) {
+      if (mounted) setState(() => _msg = 'تعذر الربط. تأكد من الإنترنت والرمز.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -212,7 +215,7 @@ class _LockPageState extends State<LockPage> {
                   child: Column(children: [
                     const Text('📒', style: TextStyle(fontSize: 48)),
                     const Text('يومي', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-                    const Text('اكتب رمز دفترك. نفس الرمز يفتح نفس الدفتر بأي موبايل.',
+                    const Text('اكتب رمز القفل لهذا الجهاز. للربط بين الأجهزة استخدم رمز المزامنة الخاص.',
                         textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
                     if (_msg != null) ...[const SizedBox(height: 10), Flash(_msg!)],
                     const SizedBox(height: 10),
@@ -229,6 +232,19 @@ class _LockPageState extends State<LockPage> {
                           hintStyle: TextStyle(fontSize: 16, letterSpacing: 0)),
                       onSubmitted: (_) => _submit(),
                     ),
+                    SwitchListTile(
+                      title: const Text('ربط دفتر من جهاز آخر'),
+                      value: _link,
+                      onChanged: _busy ? null : (v) => setState(() => _link = v),
+                    ),
+                    if (_link) TextField(
+                      controller: _code,
+                      obscureText: true,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      decoration: const InputDecoration(labelText: 'رمز المزامنة الخاص'),
+                    ),
+                    if (_link) const Text('بالربط توافق على تخزين بيانات الدفتر ومزامنتها في السحابة.'),
                     const SizedBox(height: 14),
                     SizedBox(width: double.infinity,
                         child: _busy ? const Center(child: CircularProgressIndicator()) : Btn('فتح', onTap: _submit)),
