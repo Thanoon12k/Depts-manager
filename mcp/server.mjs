@@ -10,10 +10,10 @@ const key=source.match(/const _key = '([^']+)'/)[1];
 const code=process.env.DEBTS_BOOK_CODE;
 const write=process.env.DEBTS_WRITE==='1';
 async function rpc(fn,args) {
-  check(/^[a-f0-9]{32}$/.test(code??''),'Configure DEBTS_BOOK_CODE locally');
-  const result=await fetch(api+'/'+fn,{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
-    headers:{apikey:key,authorization:'Bearer '+key,'content-type':'application/json'},
-    body:JSON.stringify({p_book:code,...args})});
+  check(/^[a-f0-9]{64}$/.test(code??''),'Configure DEBTS_BOOK_CODE locally');
+  const result=await fetch(api+'/'+({debts_pull:'yawmi_v2_pull',debts_push:'yawmi_v2_push'}[fn]??fn),{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
+    headers:{apikey:key,authorization:'Bearer '+key,'content-type':'application/json','x-yawmi-token':code},
+    body:JSON.stringify(args)});
   if(!result.ok) throw new Error();
   return result.json();
 }
