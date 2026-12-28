@@ -1,8 +1,10 @@
-# دفتر الدين · Debts Book
+# يومي · Yawmi
 
 > 🌐 **Portfolio:** [see this project in my 3D portfolio](https://thanoon-pro.netlify.app/app/debts-book) · [all my work](https://thanoon-pro.netlify.app/)
 
-Android app for buying from local shops on credit: log each purchase (مسواك) and payment (تسديد) per shop,
+Formerly "دفتر الدين" (Debts Book).
+
+Android app for daily tasks, projects, shopping lists and shop accounts. When buying from local shops on credit, log each purchase (مسواك) and payment (تسديد) per shop,
 see what you owe in total, and pay a shop off in one tap. When a shop's balance reaches zero its account
 moves to the archive; any overpayment stays as credit in the new account.
 

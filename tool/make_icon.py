@@ -38,7 +38,7 @@ def notebook(scale=1.0):
     # title on the page
     f = ImageFont.truetype(FONT, round(78 * scale), layout_engine=ImageFont.Layout.RAQM)
     f.set_variation_by_axes([800]) if hasattr(f, 'set_variation_by_axes') else None
-    d.text((k(515), k(318)), 'الدين', font=f, fill=INK, anchor='mm', direction='rtl')
+    d.text((k(515), k(318)), 'يومي', font=f, fill=INK, anchor='mm', direction='rtl')
     # spiral rings
     for y in range(290, 780, 80):
         d.rounded_rectangle([k(250), k(y), k(320), k(y + 24)], radius=round(12 * scale), fill=(200, 196, 210))

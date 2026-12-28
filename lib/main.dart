@@ -67,7 +67,7 @@ class _BootState extends State<Boot> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Text('📒', style: TextStyle(fontSize: 56)),
               const SizedBox(height: 8),
-              const Text('دفتر الدين', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+              const Text('يومي', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
               const SizedBox(height: 16),
               if (_error == null)
                 const CircularProgressIndicator()
@@ -92,7 +92,7 @@ class DebtsApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'دفتر الدين',
+        title: 'يومي',
         debugShowCheckedModeBanner: false,
         locale: const Locale('ar', 'IQ'),
         supportedLocales: const [Locale('ar', 'IQ')],
@@ -211,7 +211,7 @@ class _LockPageState extends State<LockPage> {
                 child: Panel(
                   child: Column(children: [
                     const Text('📒', style: TextStyle(fontSize: 48)),
-                    const Text('دفتر الدين', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                    const Text('يومي', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
                     const Text('اكتب رمز دفترك. نفس الرمز يفتح نفس الدفتر بأي موبايل.',
                         textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
                     if (_msg != null) ...[const SizedBox(height: 10), Flash(_msg!)],

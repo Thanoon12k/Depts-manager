@@ -340,7 +340,7 @@ void main() {
       'debts_db': jsonEncode({'salt': 'x', 'books': {'bad': {'events': 'nonsense'}}})
     });
     await t.pumpWidget(const Boot());
-    expect(find.text('دفتر الدين'), findsOneWidget); // the splash, not an empty screen
+    expect(find.text('يومي'), findsOneWidget); // the splash, not an empty screen
     await t.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
     await t.pumpAndSettle();
     expect(find.text('الرمز (6 أرقام)'), findsOneWidget);

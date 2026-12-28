@@ -229,7 +229,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       onTap: () => showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('ربط دفتر الدين'),
+          title: const Text('ربط دفتر يومي'),
           content: const Text('شغّل mcp/server.mjs على حاسوبك واضبط DEBTS_BOOK_CODE في إعدادات المساعد المحلي. فعّل DEBTS_WRITE بقيمة 1 للسماح بالتعديل.\\n\\nرمز المزامنة يتيح الوصول الكامل للدفتر. لا ترسله بالمحادثة ولا تشاركه مع أحد. امسح الحافظة بعد الإعداد.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),

@@ -15,8 +15,9 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.thanoon.debts_book"
+        // Google Play builds set PLAY_APPLICATION_ID (com.thanoon.yawmi). Other builds keep the
+        // original ID, so they install over the copies already on phones.
+        applicationId = System.getenv("PLAY_APPLICATION_ID")?.takeIf { it.isNotBlank() } ?: "com.thanoon.debts_book"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
