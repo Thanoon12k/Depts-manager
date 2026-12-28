@@ -17,13 +17,14 @@ const _api = 'https://axncazensmjdqpczvzwf.supabase.co/rest/v1/rpc';
 const _key = 'sb_publishable_7hGIGHFa1mcWPMI8mEZKGw_-wgkkSYT';
 const _timeout = Duration(seconds: 15);
 
-Future<dynamic> _call(http.Client c, String fn, Map<String, dynamic> body) async {
+Future<dynamic> _call(http.Client c, String fn, String code, Map<String, dynamic> body) async {
+  if (!validSyncCode(code)) throw ArgumentError('Invalid sync code');
   final r = await c
       .post(Uri.parse('$_api/$fn'),
-          headers: {'apikey': _key, 'authorization': 'Bearer $_key', 'content-type': 'application/json'},
+          headers: {'apikey': _key, 'authorization': 'Bearer $_key', 'content-type': 'application/json', 'x-yawmi-token': code},
           body: jsonEncode(body))
       .timeout(_timeout);
-  if (r.statusCode != 200) throw http.ClientException('${r.statusCode} ${r.body}');
+  if (r.statusCode != 200) throw http.ClientException('Sync request failed (${r.statusCode})');
   return jsonDecode(utf8.decode(r.bodyBytes));
 }
 
@@ -44,16 +45,19 @@ Future<bool> syncBook(Store store, String key, {Set<String>? only, http.Client? 
 
 Future<bool> _round(http.Client c, Store store, String key, Set<String>? only) async {
   final s = store.saved(key)!;
+  if (!s.consent) return false;
+  if (!s.everSynced) { s.everSynced = true; await store.save(); }
   final queued = s.queue.where((e) => only == null || only.contains(e['id'])).toList();
   for (var i = 0; i < queued.length; i += 200) {
     final part = queued.sublist(i, i + 200 > queued.length ? queued.length : i + 200);
-    await _call(c, 'debts_push', {'p_book': s.sync, 'p_events': part});
+    await _call(c, 'yawmi_v2_push', s.sync, {'p_events': part});
     s.pending.removeAll([for (final e in part) e['id']]);
     await store.save();
   }
   var changed = false;
   while (true) {
-    final r = await _call(c, 'debts_pull', {'p_book': s.sync, 'p_after': s.after}) as Map;
+    final r = await _call(c, 'yawmi_v2_pull', s.sync, {'p_after': s.after}) as Map;
+    if (r['seq'] is! int || r['events'] is! List || (r['events'] as List).isNotEmpty && (r['seq'] as int) <= s.after) throw StateError('Invalid sync response');
     final events = [for (final e in r['events'] as List) if (_wellFormed(e)) Map<String, dynamic>.from(e)];
     changed = store.merge(key, events) || changed;
     s.after = r['seq'] as int;
@@ -67,8 +71,20 @@ Future<bool> _round(http.Client c, Store store, String key, Set<String>? only) a
 Future<bool> bookExists(String code, {http.Client? client}) async {
   final c = client ?? http.Client();
   try {
-    final r = await _call(c, 'debts_pull', {'p_book': code, 'p_after': 0}) as Map;
+    final r = await _call(c, 'yawmi_v2_pull', code, {'p_after': 0}) as Map;
     return (r['events'] as List).isNotEmpty;
+  } finally {
+    if (client == null) c.close();
+  }
+}
+
+/// Permanently remove synced history. Do not clear local data until success is confirmed.
+Future<void> deleteRemoteBook(String code, {http.Client? client}) async {
+  final c = client ?? http.Client();
+  try {
+    if (await _call(c, 'yawmi_v2_delete', code, {}) != true) {
+      throw StateError('Deletion was not confirmed');
+    }
   } finally {
     if (client == null) c.close();
   }
