@@ -173,8 +173,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           alignment: AlignmentDirectional.centerStart,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Text('🧾 ', style: TextStyle(fontSize: 24)),
-            Text('دفتر ', style: TextStyle(fontWeight: FontWeight.w800)),
-            Text('الدين', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.accent)),
+            Text.rich(TextSpan(text: 'دفتر ', style: TextStyle(fontWeight: FontWeight.w800),
+                children: [TextSpan(text: 'يومي', style: TextStyle(color: AppColors.accent))])),
           ]),
         ),
         actions: [
